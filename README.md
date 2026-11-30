@@ -309,7 +309,7 @@ The app is static files, so it can be served by Skapi's website hosting (HTTPS, 
 
 ## Libraries
 
-- [skapi-js](https://www.npmjs.com/package/skapi-js) 2.7.0, from a CDN (2.6.0 or later sends `source.can_modify_referencing_records`; 2.5.0 drops it).
+- [skapi-js](https://www.npmjs.com/package/skapi-js) 2.8.1, from a CDN (2.6.0 or later sends `source.can_modify_referencing_records`; 2.5.0 drops it).
 - Google Fonts: [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) and [Pixelify Sans](https://fonts.google.com/specimen/Pixelify+Sans).
 
 Nothing else: the editor, the palette and the rendering are plain JavaScript and `<canvas>`.
