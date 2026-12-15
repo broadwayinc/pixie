@@ -322,8 +322,17 @@ async function saveAvatarFromStudio() {
 }
 
 let editor = null;
-let remixOf = null; // { record_id, user_id, name } of the pixie being remixed
+let remixOf = null; // { record_id, user_id, name, root, size } of the pixie being remixed: see activeRemix()
 let draftTimer = 0;
+
+/*
+    A remix has the size of the pixie it started from, so a family always plays on one grid: its size buttons are
+    locked. Undo can still bring back the drawing that was on the canvas before the remix. When that has another
+    size it is not a remix (null), until redo brings the remix back.
+*/
+function activeRemix() {
+    return remixOf && studioMode !== "avatar" && remixOf.size === editor.size ? remixOf : null;
+}
 
 // The size of a new canvas: the last one chosen on this device.
 function savedSize() {
@@ -339,7 +348,8 @@ function savedSize() {
     undo brings back the old size with everything on it.
 */
 function setCanvasSize(size) {
-    if (!editor || size === editor.size) return;
+    if (!editor || size === editor.size || activeRemix()) return;
+    remixOf = null; // a remix undone to a drawing of another size stays undone
     const cut = editor.setSize(size);
     if (studioMode !== "avatar") {
         try { localStorage.setItem("pixie:size", String(size)); } catch (err) { /* storage blocked */ }
@@ -349,7 +359,12 @@ function setCanvasSize(size) {
 
 function showCanvasSize() {
     const { size } = editor;
-    for (const b of $("sizePicker").querySelectorAll("button")) b.setAttribute("aria-checked", String(Number(b.dataset.size) === size));
+    const locked = !!activeRemix();
+    for (const b of $("sizePicker").querySelectorAll("button")) {
+        const on = Number(b.dataset.size) === size;
+        b.setAttribute("aria-checked", String(on));
+        b.disabled = locked && !on;
+    }
     $("pixelCanvas").setAttribute("aria-label", `Drawing area: ${size} by ${size} pixels`);
     $("tinyPreview").width = $("tinyPreview").height = size;
     $("tinyPreview2").width = $("tinyPreview2").height = size * 2;
@@ -391,7 +406,7 @@ function setupStudio() {
         const draft = JSON.parse(saved || "null");
         if (draft && isValid(draft.pixels)) {
             editor.load(draft.pixels);
-            remixOf = draft.remixOf || null;
+            remixOf = draft.remixOf ? { ...draft.remixOf, size: artSize(draft.pixels) } : null;
         }
     } catch (err) { /* no draft */ }
     studioChanged();
@@ -448,23 +463,25 @@ function studioChanged() {
     $("nextButton").disabled = editor.isEmpty();
     const value = editor.value;
     showCanvasSize();
+    showRemixNote();
     $("tinyPreview").src = $("tinyPreview2").src = toDataURL(value);
     if (studioMode === "avatar") return; // the drawing in progress is kept aside, not the avatar
     clearTimeout(draftTimer);
     draftTimer = setTimeout(() => {
         try {
             if (editor.isEmpty()) localStorage.removeItem(draftKey());
-            else localStorage.setItem(draftKey(), JSON.stringify({ pixels: value, remixOf }));
+            else localStorage.setItem(draftKey(), JSON.stringify({ pixels: value, remixOf: activeRemix() }));
         } catch (err) { /* storage full or blocked */ }
     }, 250);
 }
 
 function showRemixNote() {
+    const remix = editor ? activeRemix() : null;
     for (const id of ["studioRemixNote", "composeRemixNote"]) {
         const p = $(id);
-        p.hidden = !remixOf || studioMode === "avatar";
-        if (!remixOf) continue;
-        p.replaceChildren(svgIcon("remix"), `Remix of ${remixOf.name || "someone"}'s pixie `);
+        p.hidden = !remix;
+        if (!remix) continue;
+        p.replaceChildren(svgIcon("remix"), `Remix of ${remix.name || "someone"}'s pixie · ${remix.size}×${remix.size} `);
         if (id === "studioRemixNote") {
             const drop = document.createElement("button");
             drop.type = "button";
@@ -472,7 +489,6 @@ function showRemixNote() {
             drop.textContent = "(not a remix)";
             drop.onclick = () => {
                 remixOf = null;
-                showRemixNote();
                 studioChanged();
             };
             p.append(drop);
@@ -490,7 +506,7 @@ function openStudio({ pixels = null, remix = null } = {}) {
     if (pixels) {
         if (!editor.isEmpty() && editor.value !== pixels) editor.load(pixels, { keepHistory: true });
         else editor.load(pixels);
-        remixOf = remix;
+        remixOf = remix && { ...remix, size: artSize(pixels) };
     }
     $("studioSheet").hidden = false;
     lockScroll(true);
@@ -567,12 +583,12 @@ async function postPixie(event) {
     postButton.textContent = "Sharing…";
 
     const isPrivate = $("input_private").checked;
-    const asRemix = !!remixOf && !isPrivate; // a private remix stays in "pixies", with your other private pixies
+    const asRemix = !!activeRemix() && !isPrivate; // a private remix stays in "pixies", with your other private pixies
     const description = form.elements.description.value.trim();
     // "tag1, tag2," becomes ["tag1", "tag2"]: an empty tag would make postRecord() refuse the whole post.
     const tags = $("input_tags").value.split(",").map((t) => t.trim().replace(/^#/, "")).filter(Boolean);
     const data = { pixels, description };
-    const remix = remixOf;
+    const remix = activeRemix();
     if (remix) {
         data.remix_of = { record_id: remix.record_id, user_id: remix.user_id, name: remix.name || "" };
         // The first pixie of the remix family: every remix carries it, so one query finds the whole family.

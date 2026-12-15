@@ -848,6 +848,7 @@ textarea:focus {
 }
 .size-picker button + button { border-left: 2px solid var(--paper); }
 .size-picker button[aria-checked="true"] { background: var(--yellow); color: var(--ink); }
+.size-picker button:disabled { opacity: .35; cursor: not-allowed; }
 @media (max-width: 559px) {
     .size-picker button span { display: none; }
 }
