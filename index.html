@@ -4,8 +4,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-    <title>pixie · 16×16 pixel art in NES colors</title>
-    <meta name="description" content="Paint tiny 16×16 pixel art in the colors of the 1983 NES, share it, remix your friends' sprites, like, comment, follow and get notified.">
+    <title>pixie · tiny pixel art in NES colors</title>
+    <meta name="description" content="Paint tiny pixel art (16×16, 24×24 or 32×32) in the colors of the 1983 NES, share it, remix your friends' sprites, like, comment, follow and get notified.">
     <meta name="theme-color" content="#1c1030">
     <meta name="color-scheme" content="light">
     <link rel="canonical" href="https://pixie.skapi.com/">
@@ -16,8 +16,8 @@
     <!-- Link previews (Open Graph / Twitter). Crawlers need absolute URLs: the app is hosted at https://pixie.skapi.com/ -->
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="pixie">
-    <meta property="og:title" content="pixie · paint and share 16×16 pixel art in NES colors">
-    <meta property="og:description" content="Paint tiny 16×16 pixel art in the colors of the 1983 NES, share it, remix your friends' sprites, like, comment, follow and get notified.">
+    <meta property="og:title" content="pixie · paint and share tiny pixel art in NES colors">
+    <meta property="og:description" content="Paint tiny pixel art (16×16, 24×24 or 32×32) in the colors of the 1983 NES, share it, remix your friends' sprites, like, comment, follow and get notified.">
     <meta property="og:url" content="https://pixie.skapi.com/">
     <meta property="og:image" content="https://pixie.skapi.com/og-image.png">
     <meta property="og:image:type" content="image/png">
@@ -25,8 +25,8 @@
     <meta property="og:image:height" content="630">
     <meta property="og:image:alt" content="pixie: a 16 by 16 pixel editor with the NES color palette, next to a wall of tiny pixel art sprites">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="pixie · paint and share 16×16 pixel art in NES colors">
-    <meta name="twitter:description" content="Paint tiny 16×16 pixel art in the colors of the 1983 NES, share it, remix your friends' sprites, like, comment, follow and get notified.">
+    <meta name="twitter:title" content="pixie · paint and share tiny pixel art in NES colors">
+    <meta name="twitter:description" content="Paint tiny pixel art (16×16, 24×24 or 32×32) in the colors of the 1983 NES, share it, remix your friends' sprites, like, comment, follow and get notified.">
     <meta name="twitter:image" content="https://pixie.skapi.com/og-image.png">
     <meta name="twitter:image:alt" content="pixie: a 16 by 16 pixel editor with the NES color palette, next to a wall of tiny pixel art sprites">
     <meta name="application-name" content="pixie">
@@ -44,7 +44,7 @@
             "@type": "WebApplication",
             "name": "pixie",
             "url": "https://pixie.skapi.com/",
-            "description": "Paint tiny 16×16 pixel art in the colors of the 1983 NES, share it, remix your friends' sprites, like, comment, follow and get notified.",
+            "description": "Paint tiny pixel art (16×16, 24×24 or 32×32) in the colors of the 1983 NES, share it, remix your friends' sprites, like, comment, follow and get notified.",
             "applicationCategory": "DesignApplication",
             "operatingSystem": "Any",
             "browserRequirements": "Requires JavaScript",
@@ -155,11 +155,17 @@
         <button type="button" id="meButton" aria-label="Your profile"><img class="avatar xs" alt="" data-me-avatar></button>
     </nav>
 
-    <!-- ===================================================== studio: the 16 x 16 pixel editor (js/editor.js) -->
+    <!-- ===================================================== studio: the pixel editor (js/editor.js) -->
     <section class="sheet studio" id="studioSheet" hidden aria-label="Pixel studio">
         <header class="sheet-head">
             <button type="button" class="icon-btn" id="closeStudioButton" aria-label="Close the studio"><svg><use href="#i-close"/></svg></button>
-            <h2><span id="studioTitle">Studio</span> <small>16×16</small></h2>
+            <h2 id="studioTitle">Studio</h2>
+            <!-- app.js: setCanvasSize() -->
+            <div class="size-picker" id="sizePicker" role="radiogroup" aria-label="Canvas size">
+                <button type="button" role="radio" data-size="16" aria-checked="true" aria-label="16 by 16 pixels" title="16×16 pixels">16<span>×16</span></button>
+                <button type="button" role="radio" data-size="24" aria-checked="false" aria-label="24 by 24 pixels" title="24×24 pixels">24<span>×24</span></button>
+                <button type="button" role="radio" data-size="32" aria-checked="false" aria-label="32 by 32 pixels" title="32×32 pixels">32<span>×32</span></button>
+            </div>
             <button type="button" class="btn small primary" id="nextButton">Next</button>
         </header>
         <div class="studio-body">
@@ -207,7 +213,7 @@
                     <button type="button" class="btn small icon-only" data-shift="0,1" aria-label="Move down"><svg class="rot-90"><use href="#i-arrow"/></svg></button>
                     <button type="button" class="btn small icon-only" data-shift="1,0" aria-label="Move right"><svg><use href="#i-arrow"/></svg></button>
                 </span>
-                <label class="btn small" title="Turn a picture into 16×16 NES pixels">
+                <label class="btn small" title="Turn a picture into NES pixels">
                     <input type="file" accept="image/*" id="importInput" hidden>
                     <svg><use href="#i-image"/></svg> Picture
                 </label>
@@ -357,10 +363,13 @@
             <p class="guest-note" id="guestNote" hidden>You are a guest: this account and its pixies are deleted 30 minutes after you leave. <a href="signup.html">Sign up</a> to keep them.</p>
 
             <h3>Your avatar</h3>
-            <p class="hint">Pick one, draw your own, or keep the random critter made from your account. Everyone sees it.</p>
+            <p class="hint">Pick one and make it yours with Edit, draw a new one, or keep the random critter made from your account. Everyone sees it.</p>
             <!-- A record in the table "avatars" (app.js: setMyAvatar()). -->
             <div class="avatar-picker" id="avatarPicker" role="radiogroup" aria-label="Your avatar"></div>
-            <button type="button" class="btn small" id="drawAvatarButton"><svg><use href="#i-pencil"/></svg> Draw your own</button>
+            <div class="avatar-actions">
+                <button type="button" class="btn small primary" id="editAvatarButton"><svg><use href="#i-pencil"/></svg> Edit this avatar</button>
+                <button type="button" class="btn small" id="drawAvatarButton"><svg><use href="#i-brush"/></svg> Draw a new one</button>
+            </div>
 
             <h3>The pixie app</h3>
             <p class="hint" id="installStatus"></p>

@@ -17,6 +17,7 @@
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert/strict";
+import { artSize, gifSize, scaleFor } from "../js/nes.js";
 import { fitText, shareCredit, makeShareVideo } from "../js/share.js";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -130,6 +131,9 @@ function sandbox({ video = "video/mp4;codecs=avc1", canShare = true } = {}) {
         makeShareImage: async (str, opts) => (calls.images.push({ str, opts: plain(opts) }), { blob: "image", str }),
         toGif: (frames, ms, scale) => (calls.gifs.push({ frames, ms, scale }), { blob: "gif", scale }),
         toBlob: async (str, scale) => (calls.pngs.push({ str, scale }), { blob: "png", scale }),
+        artSize,
+        gifSize,
+        scaleFor,
         toIco: (str) => (calls.icos.push(str), { blob: "ico" }),
         saveFile: (blob, name) => calls.saved.push({ blob, name }),
         Promise,
@@ -213,6 +217,16 @@ test("saveChoices: no Video without video support, nor for a still pixie; a stil
         ["GIF 16×16", "b-16x16.gif"],
         ["PNG 512×512", "b-512.png"],
         ["ICO 16×16", "b.ico"],
+    ]);
+});
+
+test("saveChoices: 24×24 and 32×32 pixies, and a family that mixes sizes, are saved in whole multiples", () => {
+    const of = (n, c = "a") => c.repeat(n * n);
+    const names = (frames, own) => plain(sandbox().saveChoices({ base: "b", frames, own, name: "A", video: null }).slice(1).map((c) => [c.label, c.name]));
+    assert.deepEqual(names([of(24)], of(24)), [["GIF", "b.gif"], ["GIF 24×24", "b-24x24.gif"], ["PNG 504×504", "b-504.png"], ["ICO 24×24", "b.ico"]]);
+    assert.deepEqual(names([of(32)], of(32)), [["GIF", "b.gif"], ["GIF 32×32", "b-32x32.gif"], ["PNG 512×512", "b-512.png"], ["ICO 32×32", "b.ico"]]);
+    assert.deepEqual(names([of(16), of(24)], of(16)), [
+        ["GIF animation", "b-animation.gif"], ["GIF animation 48×48", "b-animation-48x48.gif"], ["PNG 512×512", "b-512.png"], ["ICO 16×16", "b.ico"],
     ]);
 });
 

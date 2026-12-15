@@ -1,13 +1,13 @@
 {
   "name": "skapi-pixie",
   "version": "1.0.0",
-  "description": "pixie: paint and share 16x16 pixel art in NES colors. Plain HTML + JavaScript on Skapi.",
+  "description": "pixie: paint and share tiny pixel art in NES colors. Plain HTML + JavaScript on Skapi.",
   "main": "index.html",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "npx bns port=4000",
-    "test": "node tests/remix-unlink.test.mjs && node tests/share.test.mjs"
+    "test": "node tests/remix-unlink.test.mjs && node tests/share.test.mjs && node tests/sizes.test.mjs && node tests/avatars.test.mjs"
   },
   "license": "ISC",
   "dependencies": {

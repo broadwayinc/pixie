@@ -18,9 +18,9 @@
     Clicking one focuses pixie (or opens it) at the pixie.
 
     Share target: pictures shared to pixie from other apps arrive as a POST to ./share-target; the picture is
-    kept in a cache and the app turns it into 16 x 16 NES pixels in the studio (index.html#shared).
+    kept in a cache and the app turns it into NES pixels in the studio (index.html#shared).
 */
-const VERSION = "pixie-v27";
+const VERSION = "pixie-v28";
 const SHELL_CACHE = VERSION + "-shell";
 const CDN_CACHE = "pixie-cdn-v1";
 const SHARE_CACHE = "pixie-share";

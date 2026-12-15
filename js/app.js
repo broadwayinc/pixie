@@ -1,9 +1,9 @@
 /*
     app.js: the pixie social app.
 
-    It is the photo gallery of the Skapi HTML template (database.html), sharing 16 x 16 pixel art instead of photos:
-    - Every pixie is a record in the table "pixies". The art itself is in the record's data (pixels: a 256 character
-      string, see nes.js), with a caption, tags and, for a remix, the pixie it started from.
+    It is the photo gallery of the Skapi HTML template (database.html), sharing pixel art instead of photos:
+    - Every pixie is a record in the table "pixies". The art itself is in the record's data (pixels: a string of
+      one character per pixel, 16 x 16, 24 x 24 or 32 x 32, see nes.js), with a caption, tags and, for a remix, the pixie it started from.
       Pixies are fetched with skapi.getRecords() and skapi.getFeed(); the URL hash picks the view.
     - A private pixie goes to the access group "private" and has no likes or comments.
     - A like is a record in "likes" that references the pixie (reference count = number of likes).
@@ -16,8 +16,8 @@
     `skapi`, `userReady`, `pageUrl` and `leavingOnPurpose` come from service.js.
 */
 import {
-    NES, BLACK, TRANSPARENT, PICKER_ROWS, colorName, encode, emptyPixels, isValid, toDataURL, toBlob, toIco, toGif,
-    pictureToPixels, avatarFor,
+    NES, BLACK, TRANSPARENT, PICKER_ROWS, SIZE, SIZES, artSize, colorName, encode, decode, emptyPixels, isValid, toDataURL,
+    toBlob, toIco, toGif, gifSize, scaleFor, pictureToPixels, critterFor,
 } from "./nes.js";
 import { PixelEditor } from "./editor.js";
 import { PRESET_AVATARS } from "./avatars.js";
@@ -46,13 +46,15 @@ let shownView = null; // the hash of the list on screen (set by initialFetch(); 
 
 /* ================================================================== small helpers */
 
-function toast(text, { img = null, onClick = null, ms = 3200 } = {}) {
+// art: a pixie string shown as a small avatar before the text.
+function toast(text, { art = null, onClick = null, ms = 3200 } = {}) {
     const t = $("toast");
     t.replaceChildren();
-    if (img) {
+    if (art) {
         const i = document.createElement("img");
-        i.src = img;
+        i.className = "avatar sm";
         i.alt = "";
+        showAvatar(i, art);
         t.append(i);
     }
     t.append(text);
@@ -117,18 +119,31 @@ function lockScroll(on) {
 /* ================================================================== avatars */
 
 /*
-    Everyone starts with a random 8 x 8 critter made from their user id (avatarFor() in nes.js).
-    Anyone can pick a pre-drawn avatar (avatars.js) or draw their own in the studio. It is a record in the
-    table "avatars" (any logged in user can read it) with data { pixels }. Avatars are looked up by the
+    Everyone starts with a random 16 x 16 critter made from their user id (critterFor() in nes.js).
+    Anyone can pick a pre-drawn avatar (avatars.js), edit the one they have, or draw a new one in the studio, on a
+    canvas of any size. It is a record in the
+    table "avatars" (any logged in user can read it) with data { pixels, own }: pixels is
+    the avatar ("" for the critter), own the last one they drew, which stays in the picker when they pick another. Avatars are looked up by the
     reserved index $user_id, so only a user's own records can be their avatar.
 */
 const AVATAR_TABLE = { name: "avatars", access_group: "authorized" };
-const avatarCache = {}; // user_id -> Promise of { record_id, pixels } or null; .value once known
+const avatarCache = {}; // user_id -> Promise of { record_id, pixels, own } or null; .value once known
 
 function knownAvatar(user_id, value) {
     const p = Promise.resolve(value);
     p.value = value;
     avatarCache[user_id] = p;
+}
+
+function isPreset(pixels) {
+    return PRESET_AVATARS.some((a) => a.pixels === pixels);
+}
+
+// What an avatar record says. Records saved before "own" was kept have only pixels: drawn, unless it is a pre-drawn one.
+function avatarValue(record_id, data) {
+    const pixels = isValid(data?.pixels) ? data.pixels : null;
+    const own = isValid(data?.own) ? data.own : pixels && !isPreset(pixels) ? pixels : null;
+    return { record_id, pixels, own };
 }
 
 function getAvatar(user_id) {
@@ -137,8 +152,8 @@ function getAvatar(user_id) {
             { table: AVATAR_TABLE, index: { name: "$user_id", value: user_id } },
             { limit: 1, ascending: false }
         ).then((res) => {
-            const r = res.list.find((x) => x.user_id === user_id && isValid(x.data?.pixels));
-            request.value = r ? { record_id: r.record_id, pixels: r.data.pixels } : null;
+            const r = res.list.find((x) => x.user_id === user_id);
+            request.value = r ? avatarValue(r.record_id, r.data) : null;
             return request.value;
         }).catch((err) => {
             console.warn("Avatar not loaded", err);
@@ -150,37 +165,55 @@ function getAvatar(user_id) {
     return avatarCache[user_id];
 }
 
-// The avatar's picture as far as it is known now: the user's own, or their random critter.
-function avatarSrc(user_id) {
-    const own = avatarCache[user_id]?.value;
-    return own ? toDataURL(own.pixels) : avatarFor(user_id);
+// The avatar's art as far as it is known now: the user's own, or their random critter.
+function avatarPixels(user_id) {
+    return avatarCache[user_id]?.value?.pixels || critterFor(user_id);
 }
+
+/*
+    Show a pixie string on an avatar picture. --art (its size) lets the CSS enlarge it by whole screen pixels only
+    (".avatar" in app.css). Art with a background of its own also colors the rim that can leave around it.
+*/
+function showAvatar(img, art) {
+    const size = artSize(art);
+    const corners = new Set([art[0], art[size - 1], art[art.length - size], art[art.length - 1]]);
+    const rim = corners.size === 1 && art[0] !== "." ? decode(art)[0] : null;
+    img.src = toDataURL(art);
+    img.style.setProperty("--art", size);
+    img.style.background = rim === null ? "" : NES[rim];
+}
+
+// --dpr: the screen pixels in a CSS pixel, which changes with the zoom or the screen the window is on.
+function updateDpr() {
+    document.documentElement.style.setProperty("--dpr", window.devicePixelRatio || 1);
+}
+updateDpr();
+window.addEventListener("resize", updateDpr);
 
 function avatarImg(user_id, size = "md") {
     const img = document.createElement("img");
     img.className = "avatar " + size;
     img.alt = "";
     img.dataset.avatarOf = user_id;
-    img.src = avatarSrc(user_id);
-    getAvatar(user_id).then(() => (img.src = avatarSrc(user_id)));
+    showAvatar(img, avatarPixels(user_id));
+    getAvatar(user_id).then(() => showAvatar(img, avatarPixels(user_id)));
     return img;
 }
 
 function refreshAvatars(user_id) {
-    for (const img of document.querySelectorAll(`img[data-avatar-of="${CSS.escape(user_id)}"]`)) img.src = avatarSrc(user_id);
+    for (const img of document.querySelectorAll(`img[data-avatar-of="${CSS.escape(user_id)}"]`)) showAvatar(img, avatarPixels(user_id));
 }
 
-// pixels: a pixie string, or null for the random critter.
+// pixels: a pixie string, or null for the random critter. The last avatar you drew is kept either way.
 async function setMyAvatar(pixels) {
     const current = await getAvatar(me.user_id);
-    if (pixels) {
-        if (current?.pixels === pixels) return;
-        const rec = current
-            ? await skapi.postRecord({ pixels }, { record_id: current.record_id })
-            : await skapi.postRecord({ pixels }, { table: AVATAR_TABLE });
-        knownAvatar(me.user_id, { record_id: rec.record_id, pixels });
+    if ((current?.pixels || null) === pixels) return;
+    const own = pixels && !isPreset(pixels) ? pixels : current?.own || null;
+    if (pixels || own) {
+        const data = { pixels: pixels || "", own: own || "" };
+        const rec = await skapi.postRecord(data, current ? { record_id: current.record_id } : { table: AVATAR_TABLE });
+        knownAvatar(me.user_id, avatarValue(rec.record_id, data));
     } else {
-        if (!current) return;
         await skapi.deleteRecords({ record_id: current.record_id });
         knownAvatar(me.user_id, null);
     }
@@ -190,9 +223,9 @@ async function setMyAvatar(pixels) {
 
 function renderAvatarPicker() {
     const box = $("avatarPicker");
-    const mine = avatarCache[me.user_id]?.value?.pixels || null;
-    const options = [{ id: "random", name: "Random", pixels: null, src: avatarFor(me.user_id) }];
-    if (mine && !PRESET_AVATARS.some((a) => a.pixels === mine)) options.push({ id: "own", name: "Yours", pixels: mine });
+    const { pixels: mine = null, own = null } = avatarCache[me.user_id]?.value || {};
+    const options = [{ id: "random", name: "Random", pixels: null }];
+    if (own) options.push({ id: "own", name: "Yours", pixels: own });
     options.push(...PRESET_AVATARS);
     box.replaceChildren(...options.map((o) => {
         const b = document.createElement("button");
@@ -202,8 +235,9 @@ function renderAvatarPicker() {
         b.setAttribute("aria-checked", String(o.pixels === mine));
         b.title = o.name;
         const img = document.createElement("img");
+        img.className = "avatar md";
         img.alt = "";
-        img.src = o.src || toDataURL(o.pixels);
+        showAvatar(img, o.pixels || critterFor(me.user_id));
         const span = document.createElement("span");
         span.textContent = o.name;
         b.append(img, span);
@@ -225,26 +259,31 @@ function renderAvatarPicker() {
 /* ================================================================== the studio (pixel editor) */
 
 /*
-    The studio draws pixies, and avatars too: "Draw your own" opens it in avatar mode, with your avatar on the
-    canvas. The drawing you were making stays aside, with its undo history, until you leave avatar mode.
+    The studio draws pixies, and avatars too: in the profile, "Edit this avatar" opens it in avatar mode with your
+    avatar on the canvas (a pre-drawn one, your own or your random critter), "Draw a new one" with an empty one. The drawing you were making stays aside, with its undo history, until you leave avatar mode.
 */
 let studioMode = "post";
 let stashed = null;
 
-function openAvatarStudio() {
+function openAvatarStudio(pixels) {
     setupStudio();
     if (studioMode !== "avatar") {
         stashed = { value: editor.value, undo: editor.undoStack.slice(), redo: editor.redoStack.slice(), remixOf };
         studioMode = "avatar";
     }
     remixOf = null;
-    editor.load(avatarCache[me.user_id]?.value?.pixels || encode(emptyPixels()));
+    editor.load(pixels);
     closePanels();
     $("studioSheet").hidden = false;
     lockScroll(true);
     showStudioMode();
     editor.resize();
     studioChanged();
+}
+
+async function editMyAvatar() {
+    await getAvatar(me.user_id); // not known yet when the profile was just opened
+    openAvatarStudio(avatarPixels(me.user_id));
 }
 
 function leaveAvatarMode() {
@@ -286,6 +325,36 @@ let editor = null;
 let remixOf = null; // { record_id, user_id, name } of the pixie being remixed
 let draftTimer = 0;
 
+// The size of a new canvas: the last one chosen on this device.
+function savedSize() {
+    try {
+        const n = Number(localStorage.getItem("pixie:size"));
+        if (SIZES.includes(n)) return n;
+    } catch (err) { /* storage blocked */ }
+    return SIZE;
+}
+
+/*
+    The 16, 24 and 32 buttons of the studio. The drawing stays on the canvas (resizePixels() in nes.js), and one
+    undo brings back the old size with everything on it.
+*/
+function setCanvasSize(size) {
+    if (!editor || size === editor.size) return;
+    const cut = editor.setSize(size);
+    if (studioMode !== "avatar") {
+        try { localStorage.setItem("pixie:size", String(size)); } catch (err) { /* storage blocked */ }
+    }
+    if (cut) toast(`The edges didn't fit on ${size}×${size}. Undo brings them back.`);
+}
+
+function showCanvasSize() {
+    const { size } = editor;
+    for (const b of $("sizePicker").querySelectorAll("button")) b.setAttribute("aria-checked", String(Number(b.dataset.size) === size));
+    $("pixelCanvas").setAttribute("aria-label", `Drawing area: ${size} by ${size} pixels`);
+    $("tinyPreview").width = $("tinyPreview").height = size;
+    $("tinyPreview2").width = $("tinyPreview2").height = size * 2;
+}
+
 function draftKey() {
     return "pixie:draft:" + me.user_id;
 }
@@ -297,6 +366,7 @@ function draftKey() {
 function setupStudio() {
     if (editor) return;
     editor = new PixelEditor($("pixelCanvas"), {
+        size: savedSize(),
         onChange: studioChanged,
         onPick: (code) => {
             setColor(code);
@@ -377,6 +447,7 @@ function studioChanged() {
     $("redoButton").disabled = !editor.redoStack.length;
     $("nextButton").disabled = editor.isEmpty();
     const value = editor.value;
+    showCanvasSize();
     $("tinyPreview").src = $("tinyPreview2").src = toDataURL(value);
     if (studioMode === "avatar") return; // the drawing in progress is kept aside, not the avatar
     clearTimeout(draftTimer);
@@ -431,7 +502,7 @@ function openStudio({ pixels = null, remix = null } = {}) {
 // Empty the canvas and forget the draft on this device.
 function clearDraft() {
     clearTimeout(draftTimer);
-    editor.load(encode(emptyPixels()));
+    editor.load(encode(emptyPixels(savedSize())));
     remixOf = null;
     clearTimeout(draftTimer);
     try { localStorage.removeItem(draftKey()); } catch (err) { /* storage blocked */ }
@@ -456,7 +527,8 @@ function closeStudio() {
 async function importPicture(file) {
     if (!file) return;
     try {
-        const pixels = await pictureToPixels(file);
+        setupStudio();
+        const pixels = await pictureToPixels(file, editor.size);
         if ($("studioSheet").hidden) openStudio();
         editor.setPixels(pixels);
         remixOf = null;
@@ -484,7 +556,7 @@ function closeCompose() {
 /* ================================================================== posting */
 
 /*
-    Share a pixie. The art goes in the record's data: a few hundred bytes, no file to upload.
+    Share a pixie. The art goes in the record's data: about a kilobyte at most, no file to upload.
 */
 async function postPixie(event) {
     event.preventDefault();
@@ -889,7 +961,7 @@ async function createArticleContent(p) {
     article.querySelector(".cap-name").textContent = name;
     article.querySelector(".when").append(timeEl(p.uploaded || p.updated));
 
-    // The art: a 16 x 16 PNG made from the record's pixels, scaled up with crisp pixels by the CSS.
+    // The art: a tiny PNG (one pixel per art pixel) made from the record's pixels, scaled up with crisp pixels by the CSS.
     const img = article.querySelector(".art img");
     img.src = toDataURL(pixels);
     img.alt = p.data?.description ? `Pixel art: ${p.data.description}` : `Pixel art by ${name}`;
@@ -1755,13 +1827,18 @@ function saveChoices(options) {
     const { base, frames, own, name, video } = options;
     const animated = frames.length > 1;
     const anim = animated ? "-animation" : "";
+    const size = artSize(own);
+    const pngScale = scaleFor(size, 512);
+    const png = size * pngScale;
+    // A family can mix sizes: its small GIF is then as big as it takes to show every frame with even pixels.
+    const small = gifSize(frames);
     return [
         animated && video ? { id: "saveVideoButton", label: "Video", video: true } : null,
         { id: "saveImageButton", label: "Image", name: `${base}-1080.png`, make: () => makeShareImage(own, { by: name }) },
-        { id: "saveGifButton", label: animated ? "GIF animation" : "GIF", name: `${base}${anim}.gif`, make: () => toGif(frames, FRAME_MS, 20) },
-        { id: "saveGifSmallButton", label: animated ? "GIF animation 16×16" : "GIF 16×16", name: `${base}${anim}-16x16.gif`, make: () => toGif(frames, FRAME_MS, 1) },
-        { id: "savePngButton", label: "PNG 512×512", name: `${base}-512.png`, make: () => toBlob(own, 32) },
-        { id: "saveIcoButton", label: "ICO 16×16", name: `${base}.ico`, make: () => toIco(own) },
+        { id: "saveGifButton", label: animated ? "GIF animation" : "GIF", name: `${base}${anim}.gif`, make: () => toGif(frames, FRAME_MS, scaleFor(small, 320)) },
+        { id: "saveGifSmallButton", label: `${animated ? "GIF animation" : "GIF"} ${small}×${small}`, name: `${base}${anim}-${small}x${small}.gif`, make: () => toGif(frames, FRAME_MS, 1) },
+        { id: "savePngButton", label: `PNG ${png}×${png}`, name: `${base}-${png}.png`, make: () => toBlob(own, pngScale) },
+        { id: "saveIcoButton", label: `ICO ${size}×${size}`, name: `${base}.ico`, make: () => toIco(own) },
     ].filter(Boolean);
 }
 
@@ -1991,7 +2068,7 @@ async function openShare(article, p, name) {
     setButtonText(shareButton, `Share ${kind}…`);
     try {
         const file = animated
-            ? new File([toGif(frames, FRAME_MS, 20)], `${base}-animation.gif`, { type: "image/gif" })
+            ? new File([toGif(frames, FRAME_MS, scaleFor(gifSize(frames), 320))], `${base}-animation.gif`, { type: "image/gif" })
             : new File([await makeShareImage(own, { by: name })], `${base}-1080.png`, { type: "image/png" });
         if (job !== shareJob) return;
         shareButton.onclick = () => share(file);
@@ -2040,6 +2117,7 @@ async function shareCardUrl(p, { frames, own, caption, name }) {
     if (!id) {
         const picture = await makeCardImage(own, { caption, by: name, frames: frames.length });
         const animated = frames.length > 1;
+        const size = artSize(own);
         const title = (caption ? `${caption} · ` : "") + `a pixie by ${name}`;
         const rec = await skapi.postRecord(
             {
@@ -2049,8 +2127,8 @@ async function shareCardUrl(p, { frames, own, caption, name }) {
                     og: {
                         title: title.slice(0, 190),
                         description: animated
-                            ? `A ${frames.length}-frame 16×16 pixel animation on pixie. Tap to watch it, remix it, or paint your own.`
-                            : "16×16 pixel art in NES colors on pixie. Tap to see it, remix it, or paint your own.",
+                            ? `A ${frames.length}-frame ${size}×${size} pixel animation on pixie. Tap to watch it, remix it, or paint your own.`
+                            : `${size}×${size} pixel art in NES colors on pixie. Tap to see it, remix it, or paint your own.`,
                         image: "card",
                         url: "/index.html#post=" + encodeURIComponent(p.record_id),
                     },
@@ -2399,7 +2477,7 @@ function addActivity(item, live) {
     renderActivity();
     if (live) {
         toast(activityText(item), {
-            img: avatarSrc(item.from),
+            art: avatarPixels(item.from),
             onClick: () => openActivityTarget(item),
         });
         if (item.post && (item.kind === "like") && location.hash === "#post=" + item.post) {
@@ -2992,7 +3070,9 @@ $("deleteDraftButton").onclick = () => {
 };
 $("cancelCloseButton").onclick = () => closePanels();
 $("nextButton").onclick = () => (studioMode === "avatar" ? saveAvatarFromStudio() : openCompose());
-$("drawAvatarButton").onclick = openAvatarStudio;
+$("editAvatarButton").onclick = editMyAvatar;
+$("drawAvatarButton").onclick = () => openAvatarStudio(encode(emptyPixels(savedSize())));
+for (const b of $("sizePicker").querySelectorAll("button")) b.onclick = () => setCanvasSize(Number(b.dataset.size));
 $("saveFramesButton").onclick = saveFrameOrder;
 for (const b of document.querySelectorAll(".tool[data-tool]")) b.onclick = () => setTool(b.dataset.tool);
 $("mirrorToggle").onclick = () => {

@@ -9,10 +9,10 @@
       app makes it only when it is asked for.
     - Links to post the pixie's address on the sites that have a "share" page.
 */
-import { SIZE, NES, TRANSPARENT, decode } from "./nes.js";
+import { NES, TRANSPARENT, artSize, decode } from "./nes.js";
 
 export const SHARE_SIZE = 1080;
-const ART = 864; // 16 x 54 pixels
+const ART = 864; // 16 x 54, 24 x 36 or 32 x 27 pixels
 const ART_X = (SHARE_SIZE - ART) / 2;
 const ART_Y = 84;
 const CREDIT_FONT = '26px "Press Start 2P", monospace';
@@ -63,12 +63,13 @@ export function drawShareFrame(ctx, str, credit = "pixie.skapi.com") {
     ctx.fillRect(ART_X, ART_Y, ART, ART);
     // The pixels
     const px = decode(str);
-    const cell = ART / SIZE;
+    const size = artSize(px);
+    const cell = ART / size;
     for (let i = 0; i < px.length; i++) {
         const c = px[i];
         if (c === TRANSPARENT) continue;
         ctx.fillStyle = NES[c];
-        ctx.fillRect(ART_X + (i % SIZE) * cell, ART_Y + Math.floor(i / SIZE) * cell, cell, cell);
+        ctx.fillRect(ART_X + (i % size) * cell, ART_Y + Math.floor(i / size) * cell, cell, cell);
     }
     // Credit
     ctx.fillStyle = "#1c1030";
@@ -200,7 +201,7 @@ export async function makeCardImage(str, { caption = "", by = "", frames = 1 } =
     ctx.fillStyle = "rgba(28, 16, 48, 0.07)";
     for (let k = 0; k <= CARD_W; k += 30) ctx.fillRect(k, 0, 3, CARD_H);
     for (let k = 0; k <= CARD_H; k += 30) ctx.fillRect(0, k, CARD_W, 3);
-    // The art: 16 x 30 = 480 pixels, framed
+    // The art: 480 pixels (16 x 30, 24 x 20 or 32 x 15), framed
     const art = 480, x = 70, y = 70;
     ctx.fillStyle = "#1c1030";
     ctx.fillRect(x - 8 + 14, y - 8 + 14, art + 16, art + 16);
@@ -208,11 +209,12 @@ export async function makeCardImage(str, { caption = "", by = "", frames = 1 } =
     ctx.fillStyle = "#fcfcfc";
     ctx.fillRect(x, y, art, art);
     const px = decode(str);
-    const cell = art / SIZE;
+    const size = artSize(px);
+    const cell = art / size;
     for (let i = 0; i < px.length; i++) {
         if (px[i] === TRANSPARENT) continue;
         ctx.fillStyle = NES[px[i]];
-        ctx.fillRect(x + (i % SIZE) * cell, y + Math.floor(i / SIZE) * cell, cell, cell);
+        ctx.fillRect(x + (i % size) * cell, y + Math.floor(i / size) * cell, cell, cell);
     }
     // The words
     const tx = 620, tw = CARD_W - tx - 60;
@@ -223,10 +225,10 @@ export async function makeCardImage(str, { caption = "", by = "", frames = 1 } =
     ctx.fillText("pixie", tx, 140);
     ctx.fillStyle = "#e40058";
     ctx.font = '18px "Press Start 2P", monospace';
-    ctx.fillText(frames > 1 ? `16×16 · ${frames} frames` : "16×16 pixel art", tx, 190);
+    ctx.fillText(frames > 1 ? `${size}×${size} · ${frames} frames` : `${size}×${size} pixel art`, tx, 190);
     ctx.fillStyle = "#1c1030";
     ctx.font = '700 40px "Pixelify Sans", system-ui, sans-serif';
-    const lines = wrapLines(ctx, caption || "A tiny 16×16 pixie", tw, 4);
+    const lines = wrapLines(ctx, caption || `A tiny ${size}×${size} pixie`, tw, 4);
     lines.forEach((l, n) => ctx.fillText(l, tx, 270 + n * 52));
     ctx.fillStyle = "#6a5d7b";
     ctx.font = '500 32px "Pixelify Sans", system-ui, sans-serif';

@@ -1,6 +1,6 @@
 /*
     avatars.js: the pre-drawn avatars people can pick in their profile (16 x 16 pixies, see nes.js).
-    Anyone can also draw their own, or keep the random critter made from their user id.
+    Anyone can also edit them, draw their own, or keep the random critter made from their user id.
 */
 export const PRESET_AVATARS = [
     {

@@ -198,22 +198,31 @@ svg {
     font: 400 8px/1 var(--px);
 }
 
-/* ---------------------------------------------------------- avatars (8 x 8 critters) */
+/* ---------------------------------------------------------- avatars */
 
+/*
+    Real pixel art: one art pixel is always a whole number of screen pixels, so none is wider than its neighbor.
+    --box is the room for the art: 48 and 96 hold 16, 24 and 32 evenly (32 does for 16 and 32). --art is the size of the art
+    and --dpr the screen pixels in a CSS pixel (both set in app.js); the art takes the biggest whole multiple that
+    fits, and what is left over is an even rim around it.
+*/
 .avatar {
+    --box: 48px;
+    --edge: var(--line);
+    --fit: round(down, var(--box) + .01px, var(--art, 16) * 1px / var(--dpr, 1));
     display: block;
     flex: none;
-    width: 40px;
-    height: 40px;
-    border: var(--line) solid var(--ink);
+    width: calc(var(--box) + 2 * var(--edge));
+    height: calc(var(--box) + 2 * var(--edge));
+    padding: calc((var(--box) - var(--fit)) / 2);
+    border: var(--edge) solid var(--ink);
     background: var(--paper);
     image-rendering: pixelated;
-    object-fit: cover;
 }
 
-.avatar.xs { width: 26px; height: 26px; border-width: 2px; }
-.avatar.sm { width: 34px; height: 34px; }
-.avatar.xl { width: 80px; height: 80px; border-width: 4px; box-shadow: var(--shadow); }
+.avatar.xs,
+.avatar.sm { --box: 32px; --edge: 2px; }
+.avatar.xl { --box: 96px; --edge: 4px; box-shadow: var(--shadow); }
 
 /* ---------------------------------------------------------- top bar */
 
@@ -424,11 +433,11 @@ svg {
 }
 .dialog-card h2 { margin: 0 0 14px; }
 .dialog-art {
-    width: 120px;
+    width: calc(96px + 2 * var(--line)); /* 96 for the art: 16, 24 and 32 fit evenly */
     margin: 0 auto 14px;
     border: var(--line) solid var(--ink);
     box-shadow: var(--shadow);
-    background: repeating-conic-gradient(#e8e4f0 0 25%, #fcfcfc 0 50%) 0 0 / 15px 15px;
+    background: repeating-conic-gradient(#e8e4f0 0 25%, #fcfcfc 0 50%) 0 0 / 12px 12px;
     line-height: 0;
 }
 .dialog-art img { width: 100%; aspect-ratio: 1; image-rendering: pixelated; }
@@ -455,8 +464,8 @@ svg {
 
 .frame-row img {
     flex: none;
-    width: 48px;
-    height: 48px;
+    width: 52px; /* 48 for the art: 16, 24 and 32 fit evenly */
+    height: 52px;
     image-rendering: pixelated;
     border: 2px solid var(--ink);
     background: repeating-conic-gradient(#e8e4f0 0 25%, #fcfcfc 0 50%) 0 0 / 12px 12px;
@@ -821,11 +830,28 @@ textarea:focus {
 }
 
 .sheet-head h2 { flex: 1; }
-.sheet-head h2 small { font-size: 9px; color: var(--yellow); margin-left: 6px; }
 .sheet-head .icon-btn:hover { background: rgba(255, 255, 255, .12); }
 .sheet-head .btn { box-shadow: 3px 3px 0 #000; border-color: #000; }
 
 /* The studio */
+
+/* The canvas size: 16, 24 or 32. */
+.size-picker { display: flex; border: 2px solid var(--paper); }
+.size-picker button {
+    min-width: 38px;
+    min-height: 34px;
+    padding: 0 8px;
+    border: 0;
+    background: none;
+    color: var(--paper);
+    font: 400 9px/1 var(--px);
+}
+.size-picker button + button { border-left: 2px solid var(--paper); }
+.size-picker button[aria-checked="true"] { background: var(--yellow); color: var(--ink); }
+@media (max-width: 559px) {
+    .size-picker button span { display: none; }
+}
+
 .studio-body {
     display: grid;
     gap: 16px;
@@ -1143,18 +1169,12 @@ textarea:focus {
     color: var(--ink);
 }
 
-.avatar-opt img {
-    width: 52px;
-    height: 52px;
-    image-rendering: pixelated;
-    border: var(--line) solid var(--ink);
-    background: var(--paper);
-    box-shadow: 3px 3px 0 var(--ink);
-}
+.avatar-opt img { box-shadow: 3px 3px 0 var(--ink); }
 
 .avatar-opt:hover img { transform: translateY(-2px); }
 .avatar-opt[aria-checked="true"] { border-color: var(--ink); background: var(--yellow); }
 .avatar-opt:disabled { opacity: .5; cursor: default; }
+.avatar-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 
 .guest-note {
     padding: 12px 14px;
@@ -1240,7 +1260,7 @@ textarea:focus {
 
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast.show.actionable { pointer-events: auto; cursor: pointer; }
-.toast img { width: 28px; height: 28px; image-rendering: pixelated; border: 2px solid var(--paper); flex: none; }
+.toast .avatar { border-color: var(--paper); }
 
 /* ---------------------------------------------------------- on-screen keyboard (service.js) */
 
@@ -1375,7 +1395,7 @@ body.doc-body { padding-bottom: 40px; }
 /* The Share panel */
 .share-top {
     display: grid;
-    grid-template-columns: 132px 1fr;
+    grid-template-columns: calc(96px + 2 * var(--line)) 1fr;
     gap: 16px;
     align-items: center;
 }
