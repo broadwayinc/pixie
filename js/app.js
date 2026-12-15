@@ -716,8 +716,8 @@ function emptyTextForView() {
     if (hash === "mostliked") return "None of your pixies has a like yet. Share one and see who likes it!";
     if (hash === "mostcomment") return "None of your pixies has a comment yet.";
     if (hash === "myremixes") return "No remixes yet. Tap Remix on any pixie to make your own version.";
-    if (hash === "myposts" || hash === "myprivate") return "No pixies yet. Tap the brush to paint your first one!";
-    return "No pixies yet. Be the first: tap the brush and paint something! 🖌️";
+    if (hash === "myposts" || hash === "myprivate") return "No pixies yet. Tap + to paint your first one!";
+    return "No pixies yet. Be the first: tap + and paint something! 🎨";
 }
 
 // Returns false, and changes nothing, when a newer fetch has started meanwhile.

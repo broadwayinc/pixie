@@ -58,7 +58,7 @@ npm install
 npm run dev          # serves the folder on http://localhost:4000
 ```
 
-Open `http://localhost:4000/index.html`, tap **Try it as a guest**, then the brush button.
+Open `http://localhost:4000/index.html`, tap **Try it as a guest**, then the **+** button.
 
 The app runs on the Skapi project set in `service.js` (`DEFAULT_PROJECT_ID`). To use your own project, create one at [skapi.com](https://www.skapi.com), then either change `DEFAULT_PROJECT_ID` or open any page with `?pid=<your project id>`. Nothing has to be set up in the project first: tables, indexes and tags are created by the first records. (The project's CORS setting must allow the address you serve from.)
 
