@@ -36,7 +36,7 @@ It grew out of the photo gallery page of the Skapi HTML template (`templates-ska
 - **Frames** (a button next to Remix, on the first pixie of a family with remixes, for its maker): the maker can **reorder** the frames of the family and **remove** any remix from it, but never the first pixie. Removing **never deletes** anything (deleting a pixie is only its own trash button): the remix is **unlinked**, and leaves the family right away. Someone else's remix becomes its maker's **regular pixie** (an original in `pixies`, on their page, in Recent and under its tags, at the date it was first shared) the next time its maker opens pixie; until then it is under their My remixes. Your own remix becomes your regular pixie right away. (Someone else's remix in a family whose hub was made before unlinking existed can't be removed, and the maker is told so.)
 - **Feeds list originals**: remixes are stored in their own table, so Recent, Following, tags and people's pages show only original pixies, however many remixes there are. Your remixes are under **My remixes**; anyone's remix opens on its own from a notification or a link.
 - **Avatars**: pick one of 12 pre-drawn avatars, **edit** the one you have (pre-drawn, your own or the critter), **draw a new one** in the studio at any canvas size, or keep the little 16×16 critter made from your account. Avatars are always shown in whole screen pixels, so every art pixel is the same size.
-- **Activity**: likes, comments, remixes and new followers arrive live while the app is open, and as **push notifications** when it isn't. You also get a push when someone you follow shares a pixie.
+- **Activity**: likes, comments, remixes and new followers arrive live while the app is open, and as **push notifications** when it isn't. When someone you follow shares a pixie you hear of it too. While pixie is on screen it tells the news itself, and your device shows no notification.
 - Accounts: sign up with email confirmation, log in, **continue with Google**, **change your name**, reset a forgotten password, **delete your account**, recover a removed account, or just **try it as a guest**.
 - **Guests** see a banner (they can close it) saying that what they make is deleted when they log out or after about 30 minutes away, with **Sign up** and **Continue with Google**. A guest account that expired while the visitor was away is caught on load (`skapi.verifyAnonymousSession()`) or when the page comes back (the SDK's keep-alive signs it out): the login page explains what happened, and the drawing in progress is carried over to the next account.
 - A [Privacy Policy](privacy.html) and [Terms of Service](terms.html), linked from the login and sign-up pages and the profile.
@@ -113,7 +113,7 @@ Avatars are small, so an uneven pixel shows. The CSS (`.avatar`) enlarges the ar
   - never caches Skapi;
   - holds new versions until you tap *Update*, so the app never reloads mid-drawing;
   - deletes the caches of older versions (and of memoji, the app pixie grew out of on the same address);
-  - shows push notifications that open the right pixie, and sets the app icon badge.
+  - shows push notifications that open the right pixie, and sets the app icon badge. While a pixie window is on screen it gets the news instead (`tellOpenApp()`), so nothing is shown twice.
 - `offline.html` covers pages that were never opened before. The app offers to install itself (with the steps for iPhone, where Safari has no install prompt) and asks once for notification permission.
 
 ---

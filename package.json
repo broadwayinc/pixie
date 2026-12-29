@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "dev": "npx bns port=4000",
-    "test": "node tests/remix-unlink.test.mjs && node tests/share.test.mjs && node tests/sizes.test.mjs && node tests/avatars.test.mjs"
+    "test": "node tests/remix-unlink.test.mjs && node tests/share.test.mjs && node tests/sizes.test.mjs && node tests/avatars.test.mjs && node tests/push.test.mjs"
   },
   "license": "ISC",
   "dependencies": {

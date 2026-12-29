@@ -2481,6 +2481,7 @@ function activityText(a) {
     if (a.kind === "like") return `${who} liked your pixie`;
     if (a.kind === "remix") return `${who} remixed your pixie`;
     if (a.kind === "comment") return `${who} commented: ${a.text || ""}`;
+    if (a.kind === "push") return a.text || "Something new on pixie"; // the notification's own words
     if (a.kind === "follow") return `${who} started following you`;
     return `${who} sent you something`;
 }
@@ -2524,7 +2525,7 @@ function renderActivity() {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "activity-item" + (a.unread ? " unread" : "");
-        b.append(avatarImg(a.from, "md"));
+        if (a.from) b.append(avatarImg(a.from, "md"));
         const div = document.createElement("div");
         const p = document.createElement("p");
         p.textContent = activityText(a);
@@ -2841,14 +2842,25 @@ function watchForUpdates(reg) {
     });
 }
 
-// Messages from the service worker: notification clicks, pushes while the app is open.
+// Messages from the service worker: notification clicks, and pushes while pixie is on screen (the device
+// shows no notification then, so every kind of push is told here; the answer on the port says it was).
 navigator.serviceWorker?.addEventListener?.("message", (event) => {
     const msg = event.data || {};
     if (msg.type === "OPEN" && msg.open) {
         if (["paint", "camera", "activity", "profile", "shared"].includes(msg.open)) runAction(msg.open);
         else location.hash = msg.open;
-    } else if (msg.type === "PUSH" && msg.data?.type === "record") {
-        toast(msg.data.title || "New pixie from someone you follow", { onClick: () => (location.hash = "post=" + msg.data.record_id) });
+    } else if (msg.type === "PUSH") {
+        const { title, body, type } = msg.data || {};
+        // A push that only says "pixie" (a like, a comment, a follow) has its news in the body.
+        const text = type === "record" ? title || "New pixie from someone you follow" : title && title !== "pixie" ? title : body;
+        const open = msg.open || (type === "record" ? "post=" + msg.data.record_id : "activity");
+        // A like, a comment or a follow is pushed only when realtime could not bring it: kept in Activity.
+        if (me && type !== "record" && type !== "reference") addActivity({ kind: "push", text, at: Date.now() });
+        toast(text || "Something new on pixie", {
+            ms: 6000,
+            onClick: () => (open.startsWith("post=") ? (location.hash = open) : runAction("activity")),
+        });
+        event.ports?.[0]?.postMessage("ok");
     } else if (msg.type === "RESUBSCRIBE") {
         syncPushSubscription(true);
     }

@@ -15,12 +15,14 @@
     - From skapi.postRealtime() with a notification (likes, comments, follows): { title, body }.
     - From records posted with notify_subscribers (someone you follow posted):
       { title, body, type: "record" | "reference", record_id, table, user_id, reference? }.
+    While pixie is on screen (a tab or the installed app) the device shows nothing: pixie gets the news and
+    tells it itself (a toast).
     Clicking one focuses pixie (or opens it) at the pixie.
 
     Share target: pictures shared to pixie from other apps arrive as a POST to ./share-target; the picture is
     kept in a cache and the app turns it into NES pixels in the studio (index.html#shared).
 */
-const VERSION = "pixie-v30";
+const VERSION = "pixie-v31";
 const SHELL_CACHE = VERSION + "-shell";
 const CDN_CACHE = "pixie-cdn-v1";
 const SHARE_CACHE = "pixie-share";
@@ -178,6 +180,33 @@ async function receiveShare(req) {
 
 /* ------------------------------------------------------------------ notifications */
 
+// Safari takes the push permission back after a few pushes that showed no notification.
+const isWebKit = /Safari\//.test(self.navigator.userAgent) && !/Chrome\/|Chromium\/|Edg\//.test(self.navigator.userAgent);
+
+/*
+    Hands the news to a pixie window that is on screen, the one in front first. True when a window took it:
+    it answers on the port. One that doesn't (still loading, the login page) is passed over, so no news is lost.
+*/
+async function tellOpenApp(message) {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const visible = windows
+        .filter((c) => c.visibilityState === "visible" && c.url.startsWith(self.registration.scope))
+        .sort((a, b) => Number(b.focused) - Number(a.focused));
+    for (const c of visible) {
+        const took = await new Promise((resolve) => {
+            const channel = new MessageChannel();
+            const timer = setTimeout(resolve, 1000, false);
+            channel.port1.onmessage = () => {
+                clearTimeout(timer);
+                resolve(true);
+            };
+            c.postMessage(message, [channel.port2]);
+        });
+        if (took) return true;
+    }
+    return false;
+}
+
 self.addEventListener("push", (event) => {
     let data = {};
     try {
@@ -188,11 +217,10 @@ self.addEventListener("push", (event) => {
     const post = data.type === "reference" ? data.reference : data.type === "record" ? data.record_id : null;
     const open = post ? "post=" + post : data.open || "activity";
     event.waitUntil((async () => {
+        const told = await tellOpenApp({ type: "PUSH", data, open });
+        if (told && !isWebKit) return;
         // A dot on the app icon until the app is opened (where it shows the real count).
-        await self.navigator.setAppBadge?.().catch(() => { });
-        // If pixie is open and in front, it shows the news itself (a toast); tell it to refresh.
-        const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-        for (const c of windows) c.postMessage({ type: "PUSH", data });
+        if (!told) await self.navigator.setAppBadge?.().catch(() => { });
         await self.registration.showNotification(data.title || "pixie", {
             body: data.body || "Something new on pixie",
             icon: scoped("icons/icon-192.png"),
@@ -204,6 +232,8 @@ self.addEventListener("push", (event) => {
             data: { open },
             actions: [{ action: "open", title: post ? "See the pixie" : "Open pixie" }],
         });
+        // Safari wants a notification for every push: pixie told the news, so it is closed again at once.
+        if (told) for (const n of await self.registration.getNotifications({ tag: post ? "post-" + post : "pixie-activity" })) n.close();
     })());
 });
 
